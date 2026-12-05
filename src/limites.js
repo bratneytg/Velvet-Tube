@@ -37,9 +37,11 @@ export function codigoValido(recibido, esperado) {
 }
 
 /** Middleware de Express: exige la cabecera `x-codigo` si hay ACCESS_CODE. */
-export function exigirCodigo(esperado) {
+export function exigirCodigo(esperado, fallos = crearLimitador(10, 15 * 60_000)) {
   return (req, res, next) => {
+    // Tras 10 códigos incorrectos desde la misma IP en 15 min, se bloquea un rato (frena la fuerza bruta).
     if (codigoValido(req.get('x-codigo'), esperado)) return next();
+    if (!fallos.consumir(req.ip)) return res.status(429).json({ success: false, codigo: 'LIMITE', error: 'Demasiados intentos, espera unos minutos' });
     res.status(401).json({ success: false, codigo: 'CODIGO', error: 'Código de acceso incorrecto' });
   };
 }
