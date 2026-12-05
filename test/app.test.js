@@ -195,3 +195,19 @@ test('elegirTipoSegmento nunca repite el anterior y sin clima evita los tipos qu
   for (let i = 0; i < 60; i++) { const t = elegirTipoSegmento(true, 'sesion-test'); assert.notEqual(t, anterior); anterior = t; }
   for (let i = 0; i < 60; i++) assert.ok(['cancion', 'dato'].includes(elegirTipoSegmento(false, 'sesion-sin-clima')));
 });
+
+test('exigirCodigo bloquea tras varios códigos incorrectos', async () => {
+  const { exigirCodigo } = await import('../src/limites.js');
+  const mw = exigirCodigo('secreto', crearLimitador(2, 60_000));
+  const llamar = (codigo) => {
+    let estado = 200;
+    const res = { status(c) { estado = c; return this; }, json() { return this; } };
+    let paso = false;
+    mw({ get: () => codigo, ip: '1.2.3.4' }, res, () => { paso = true; });
+    return paso ? 'ok' : estado;
+  };
+  assert.equal(llamar('mal'), 401);
+  assert.equal(llamar('mal'), 401);
+  assert.equal(llamar('mal'), 429);
+  assert.equal(llamar('secreto'), 'ok');
+});
